@@ -1,6 +1,6 @@
 # Nextmart Backend API
 
-Production-ready multi-vendor digital product marketplace backend built with **Node.js**, **Express.js (TypeScript)**, **MongoDB (Mongoose)**, **Stripe Checkout & Webhooks**, **Better Auth JWT/Session verification**, and **Zod** validation.
+Production-ready multi-vendor digital product marketplace backend built with **Node.js**, **Express.js (JavaScript / ES Modules)**, **MongoDB (Mongoose)**, **Stripe Checkout & Webhooks**, **Better Auth JWT/Session verification**, and **Zod** validation.
 
 ---
 
@@ -11,14 +11,14 @@ Modular architecture organized by domain (`routes / controllers / services / mid
 ```text
 src/
 ├── config/
-│   ├── database.ts          # MongoDB connection & lifecycle
-│   ├── env.ts               # Zod-validated environment configuration
-│   └── stripe.ts            # Stripe SDK client
+│   ├── database.js          # MongoDB connection & lifecycle
+│   ├── env.js               # Zod-validated environment configuration
+│   └── stripe.js            # Stripe SDK client
 ├── middlewares/
-│   ├── errorHandler.ts      # Central error handler (AppError, Zod, Mongoose)
-│   ├── notFound.ts          # 404 handler
-│   ├── rateLimiter.ts       # Global, strict, and AI rate limiters
-│   └── validate.ts          # Zod body/query/params validation middleware
+│   ├── errorHandler.js      # Central error handler (AppError, Zod, Mongoose)
+│   ├── notFound.js          # 404 handler
+│   ├── rateLimiter.js       # Global, strict, and AI rate limiters
+│   └── validate.js          # Zod body/query/params validation middleware
 ├── modules/
 │   ├── admin/               # Admin user, seller application, product, order, payment, review & coupon management
 │   ├── ai/                  # POST /api/ai/recommend (Gemini / OpenAI with timeout & DB validation)
@@ -32,18 +32,15 @@ src/
 │   ├── seller/              # Seller product CRUD, private file upload, sales & 90/10 earnings
 │   └── users/               # Profile (whitelisted fields), wishlist, seller applications, featured creators
 ├── scripts/
-│   └── seed.ts              # Seeds default categories and initial admin account
-├── types/
-│   ├── common.ts
-│   └── express.d.ts
+│   └── seed.js              # Seeds default categories and initial admin account
 ├── utils/
-│   ├── AppError.ts
-│   ├── apiResponse.ts
-│   ├── asyncHandler.ts
-│   ├── fileStorage.ts       # Private local file storage (outside public serving)
-│   └── signedUrl.ts         # HMAC-SHA256 temporary signed download tokens
-├── app.ts                   # Express app wiring (helmet, strict CORS, raw webhook route, modules)
-└── server.ts                # Server bootstrap & graceful shutdown
+│   ├── AppError.js
+│   ├── apiResponse.js
+│   ├── asyncHandler.js
+│   ├── fileStorage.js       # Private local file storage (outside public serving)
+│   └── signedUrl.js         # HMAC-SHA256 temporary signed download tokens
+├── app.js                   # Express app wiring (helmet, strict CORS, raw webhook route, modules)
+└── server.js                # Server bootstrap & graceful shutdown
 ```
 
 ---
@@ -65,7 +62,7 @@ src/
 
 ## How Express Verifies Better Auth Tokens (Auth & RBAC)
 
-Protected routes use `verifyToken` in [`src/modules/auth/auth.middleware.ts`](src/modules/auth/auth.middleware.ts) backed by [`src/modules/auth/auth.service.ts`](src/modules/auth/auth.service.ts):
+Protected routes use `verifyToken` in [`src/modules/auth/auth.middleware.js`](src/modules/auth/auth.middleware.js) backed by [`src/modules/auth/auth.service.js`](src/modules/auth/auth.service.js):
 
 1. **Token / Session Extraction:**
    - First checks `Authorization: Bearer <jwt>`.
@@ -169,10 +166,8 @@ npm run seed
 npm run dev
 ```
 
-### Production Build
+### Production Start
 
 ```bash
-npm run typecheck
-npm run build
 npm start
 ```

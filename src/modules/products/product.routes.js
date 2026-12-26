@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import { validate } from '../../middlewares/validate.js';
+import { optionalVerifyToken } from '../auth/auth.middleware.js';
+import { getFeaturedProductsController, getProductByIdController, getPublicProductsController, getTrendingProductsController, } from './product.controller.js';
+import { productIdParamSchema, productQuerySchema } from './product.validation.js';
+const router = Router();
+router.get('/', validate({ query: productQuerySchema }), getPublicProductsController);
+router.get('/featured', getFeaturedProductsController);
+router.get('/trending', getTrendingProductsController);
+router.get('/:id', optionalVerifyToken, validate({ params: productIdParamSchema }), getProductByIdController);
+export const productRoutes = router;
