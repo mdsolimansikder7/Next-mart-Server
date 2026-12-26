@@ -4,7 +4,7 @@
 
 **REST API for a multi-vendor digital product marketplace**
 
-### 🌐 [Live API](https://next-mart-server-xi.vercel.app/) · 🖥️ [Live Website](https://next-mart-eta.vercel.app/) · 📦 [Frontend Repo](https://github.com/mdsolimansikder7/Next-mart)
+### 🌐 [Live API](https://next-mart-server-phi.vercel.app/) · 🖥️ [Live Website](https://next-mart-eta.vercel.app/) · 📦 [Frontend Repo](https://github.com/mdsolimansikder7/Next-mart)
 
 </div>
 
