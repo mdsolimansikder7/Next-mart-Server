@@ -9,3 +9,6 @@ export const createCheckoutSessionSchema = z.object({
         .max(25, 'Maximum 25 items per checkout'),
     couponCode: z.string().trim().min(2).max(40).optional(),
 });
+export const verifyCheckoutSessionSchema = z.object({
+    sessionId: z.string().trim().min(5, 'Valid Stripe session ID is required').max(300),
+});

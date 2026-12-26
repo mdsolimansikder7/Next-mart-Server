@@ -5,7 +5,7 @@ export const orderIdParamSchema = z.object({
 });
 export const downloadSignParamsSchema = z.object({
     orderId: z.string().regex(objectIdRegex, 'Invalid order ID'),
-    productId: z.string().regex(objectIdRegex, 'Invalid product ID'),
+    productId: z.string().regex(objectIdRegex, 'Invalid product ID').optional(),
 });
 export const downloadFileQuerySchema = z.object({
     token: z.string().min(10, 'Download token is required'),

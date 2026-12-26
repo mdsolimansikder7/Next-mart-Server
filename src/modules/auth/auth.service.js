@@ -1,7 +1,67 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import crypto from 'node:crypto';
+import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { UserModel } from '../users/user.model.js';
+export const AUTH_COOKIE_NAME = 'nextmart_token';
+export function hashPassword(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+    return `${salt}:${derived}`;
+}
+export function verifyPassword(password, storedHash) {
+    if (!storedHash || !storedHash.includes(':'))
+        return false;
+    const [salt, keyHex] = storedHash.split(':');
+    if (!salt || !keyHex)
+        return false;
+    const derived = crypto.scryptSync(password, salt, 64);
+    const keyBuf = Buffer.from(keyHex, 'hex');
+    if (derived.length !== keyBuf.length)
+        return false;
+    return crypto.timingSafeEqual(derived, keyBuf);
+}
+export function getAuthCookieOptions() {
+    const isProduction = env.NODE_ENV === 'production';
+    return {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? 'none' : 'lax',
+        path: '/',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+    };
+}
+export function getClearAuthCookieOptions() {
+    const isProduction = env.NODE_ENV === 'production';
+    return {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? 'none' : 'lax',
+        path: '/',
+    };
+}
+/**
+ * Signs an HS256 JWT using AUTH_SECRET compatible with verifyBetterAuthJwt / verifyToken.
+ */
+export async function signAuthToken(user) {
+    const secretKey = new TextEncoder().encode(env.AUTH_SECRET);
+    const userId = user._id.toString();
+    return new SignJWT({
+        id: userId,
+        email: user.email,
+        name: user.name,
+        image: user.avatar,
+        role: user.role,
+        provider: user.provider || 'credentials',
+        emailVerified: Boolean(user.verification?.emailVerified),
+    })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setSubject(user.authUserId || userId)
+        .setIssuedAt()
+        .setIssuer('nextmart-api')
+        .setExpirationTime(env.JWT_EXPIRES_IN || '7d')
+        .sign(secretKey);
+}
 let cachedJwks = null;
 function getJwks() {
     if (!env.BETTER_AUTH_URL)
@@ -41,19 +101,21 @@ export async function verifyBetterAuthJwt(token) {
         return extractIdentityFromPayload(payload);
     }
     catch (hsError) {
+        const errName = hsError instanceof Error ? hsError.name : '';
+        if (errName === 'JWTExpired') {
+            throw new AppError('Authentication token has expired', 401, { code: 'TOKEN_EXPIRED' });
+        }
         const jwks = getJwks();
         if (jwks) {
             try {
                 const { payload } = await jwtVerify(token, jwks);
                 return extractIdentityFromPayload(payload);
             }
-            catch {
-                // Fall through to unified 401 error
+            catch (jwksError) {
+                if (jwksError instanceof Error && jwksError.name === 'JWTExpired') {
+                    throw new AppError('Authentication token has expired', 401, { code: 'TOKEN_EXPIRED' });
+                }
             }
-        }
-        const errName = hsError instanceof Error ? hsError.name : '';
-        if (errName === 'JWTExpired') {
-            throw new AppError('Authentication token has expired', 401, { code: 'TOKEN_EXPIRED' });
         }
         throw new AppError('Invalid authentication token', 401, { code: 'INVALID_TOKEN' });
     }
@@ -135,6 +197,14 @@ export async function resolveOrSyncUser(identity) {
         let needsSave = false;
         if (identity.authUserId && !user.authUserId) {
             user.authUserId = identity.authUserId;
+            needsSave = true;
+        }
+        if (identity.avatar && !user.avatar) {
+            user.avatar = identity.avatar;
+            needsSave = true;
+        }
+        if (identity.name?.trim() && !user.name) {
+            user.name = identity.name.trim();
             needsSave = true;
         }
         if (identity.emailVerified && !user.verification.emailVerified) {

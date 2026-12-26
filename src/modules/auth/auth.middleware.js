@@ -1,5 +1,5 @@
 import { AppError } from '../../utils/AppError.js';
-import { resolveOrSyncUser, verifyBetterAuthJwt, verifyBetterAuthSession, } from './auth.service.js';
+import { AUTH_COOKIE_NAME, resolveOrSyncUser, verifyBetterAuthJwt, verifyBetterAuthSession, } from './auth.service.js';
 function extractBearerToken(req) {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -7,6 +7,10 @@ function extractBearerToken(req) {
         return token.length > 0 ? token : null;
     }
     return null;
+}
+function extractAuthCookieToken(req) {
+    const token = req.cookies?.[AUTH_COOKIE_NAME];
+    return typeof token === 'string' && token.trim().length > 0 ? token.trim() : null;
 }
 function hasBetterAuthSessionCookie(req) {
     const cookieHeader = req.headers.cookie;
@@ -16,7 +20,7 @@ function hasBetterAuthSessionCookie(req) {
         cookieHeader.includes('__Secure-better-auth.session_token='));
 }
 /**
- * Verifies Better Auth JWT (Authorization: Bearer <jwt>) or Better Auth session cookie.
+ * Verifies JWT (Authorization: Bearer <jwt> or HttpOnly nextmart_token cookie) or Better Auth session cookie.
  * - Returns 401 for missing, invalid, or expired token/session.
  * - Resolves authoritative user record from MongoDB (never trusts client-sent userId or role).
  * - Returns 403 if the user is blocked (blocked users lose all authenticated actions).
@@ -24,10 +28,14 @@ function hasBetterAuthSessionCookie(req) {
 export const verifyToken = async (req, _res, next) => {
     try {
         const bearerToken = extractBearerToken(req);
+        const cookieToken = extractAuthCookieToken(req);
         const cookieHeader = req.headers.cookie;
         let identity;
         if (bearerToken) {
             identity = await verifyBetterAuthJwt(bearerToken);
+        }
+        else if (cookieToken) {
+            identity = await verifyBetterAuthJwt(cookieToken);
         }
         else if (cookieHeader && hasBetterAuthSessionCookie(req)) {
             identity = await verifyBetterAuthSession(cookieHeader);
@@ -65,12 +73,14 @@ export const verifyToken = async (req, _res, next) => {
 export const optionalVerifyToken = async (req, _res, next) => {
     try {
         const bearerToken = extractBearerToken(req);
+        const cookieToken = extractAuthCookieToken(req);
         const cookieHeader = req.headers.cookie;
-        if (!bearerToken && !(cookieHeader && hasBetterAuthSessionCookie(req))) {
+        const jwtToken = bearerToken || cookieToken;
+        if (!jwtToken && !(cookieHeader && hasBetterAuthSessionCookie(req))) {
             return next();
         }
-        const identity = bearerToken
-            ? await verifyBetterAuthJwt(bearerToken)
+        const identity = jwtToken
+            ? await verifyBetterAuthJwt(jwtToken)
             : await verifyBetterAuthSession(cookieHeader);
         const user = await resolveOrSyncUser(identity);
         if (user.status !== 'blocked') {

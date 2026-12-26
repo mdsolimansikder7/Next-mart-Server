@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { aiRateLimiter } from '../../middlewares/rateLimiter.js';
 import { validate } from '../../middlewares/validate.js';
-import { aiRecommendController } from './ai.controller.js';
-import { aiRecommendSchema } from './ai.validation.js';
+import { aiChatController, aiRecommendController, aiStatusController } from './ai.controller.js';
+import { aiChatSchema, aiRecommendSchema } from './ai.validation.js';
 const router = Router();
+router.get('/status', aiStatusController);
 router.post('/recommend', aiRateLimiter, validate({ body: aiRecommendSchema }), aiRecommendController);
+router.post('/chat', aiRateLimiter, validate({ body: aiChatSchema }), aiChatController);
 export const aiRoutes = router;

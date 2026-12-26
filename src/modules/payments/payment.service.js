@@ -150,8 +150,8 @@ export async function createCheckoutSession(buyer, input) {
         mode: 'payment',
         customer_email: buyer.email,
         line_items: lineItems,
-        success_url: `${env.CLIENT_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}&order_id=${order._id.toString()}`,
-        cancel_url: `${env.CLIENT_URL}/checkout/cancel?order_id=${order._id.toString()}`,
+        success_url: `${env.CLIENT_URL}/payment/success?session_id={CHECKOUT_SESSION_ID}&order_id=${order._id.toString()}`,
+        cancel_url: `${env.CLIENT_URL}/payment/cancelled?order_id=${order._id.toString()}`,
         metadata: {
             orderId: order._id.toString(),
             orderNumber: order.orderNumber,
@@ -176,6 +176,63 @@ export async function createCheckoutSession(buyer, input) {
         discountAmount: order.discountAmount,
         totalAmount: order.totalAmount,
         couponCode: order.couponCode,
+    };
+}
+/**
+ * Verifies a Stripe Checkout Session directly with Stripe and idempotently fulfills the order
+ * if payment_status === 'paid'. Returns safe receipt data for the Payment Success page.
+ */
+export async function verifyCheckoutSession(sessionId, requester) {
+    let session;
+    try {
+        session = await stripe.checkout.sessions.retrieve(sessionId);
+    }
+    catch {
+        throw new AppError('Invalid or unknown checkout session', 400, {
+            code: 'INVALID_CHECKOUT_SESSION',
+        });
+    }
+    if (session.payment_status === 'paid') {
+        await fulfillCompletedCheckoutSession(session);
+    }
+    const orderId = session.metadata?.orderId;
+    const order = orderId
+        ? await OrderModel.findById(orderId).select('-items.fileKey').lean()
+        : await OrderModel.findOne({ stripeSessionId: session.id }).select('-items.fileKey').lean();
+    if (!order) {
+        throw new AppError('Order associated with this checkout session was not found', 404, {
+            code: 'ORDER_NOT_FOUND',
+        });
+    }
+    if (requester && requester.role !== 'admin' && order.buyerId.toString() !== requester.id) {
+        throw new AppError('Forbidden: you do not own this order', 403, {
+            code: 'FORBIDDEN_OWNERSHIP',
+        });
+    }
+    return {
+        status: order.status,
+        paid: order.status === 'paid',
+        order: {
+            id: order._id.toString(),
+            _id: order._id.toString(),
+            orderNumber: order.orderNumber,
+            status: order.status,
+            buyerEmail: order.buyerEmail,
+            subtotal: order.subtotal,
+            discountAmount: order.discountAmount,
+            couponCode: order.couponCode,
+            totalAmount: order.totalAmount,
+            currency: order.currency,
+            downloadAccessGranted: order.downloadAccessGranted,
+            paidAt: order.paidAt,
+            createdAt: order.createdAt,
+            items: (order.items || []).map((item) => ({
+                productId: item.productId.toString(),
+                name: item.name,
+                price: item.price,
+                fileType: item.fileType,
+            })),
+        },
     };
 }
 /**

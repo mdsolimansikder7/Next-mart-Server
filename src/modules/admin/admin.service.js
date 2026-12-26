@@ -88,18 +88,56 @@ export async function adminChangeUserStatus(actingAdminId, targetUserId, newStat
     return UserModel.findById(targetUser._id).select('-managedCoupons').lean();
 }
 // ==================== SELLER APPLICATIONS ====================
-export async function adminListSellerApplications(pagination, status) {
-    const appStatus = status && ['pending', 'approved', 'rejected'].includes(status) ? status : 'pending';
-    const query = { 'sellerApplication.status': appStatus };
-    const [data, total] = await Promise.all([
+export async function adminListSellerApplications(pagination, filters = {}) {
+    const status = typeof filters === 'string' ? filters : filters?.status;
+    const search = typeof filters === 'object' && filters ? filters.search : undefined;
+    const query = {};
+    if (status && ['pending', 'approved', 'rejected'].includes(status)) {
+        query['sellerApplication.status'] = status;
+    }
+    else {
+        query['sellerApplication.status'] = { $in: ['pending', 'approved', 'rejected'] };
+    }
+    if (search?.trim()) {
+        const regex = new RegExp(escapeRegex(search.trim()), 'i');
+        query.$or = [
+            { name: regex },
+            { email: regex },
+            { 'sellerApplication.storeName': regex },
+            { 'sellerApplication.portfolioUrl': regex },
+        ];
+    }
+    const [rawUsers, total] = await Promise.all([
         UserModel.find(query)
             .select('name email avatar role status sellerApplication createdAt')
-            .sort({ 'sellerApplication.appliedAt': -1 })
+            .sort({ 'sellerApplication.appliedAt': -1, createdAt: -1 })
             .skip(pagination.skip)
             .limit(pagination.limit)
             .lean(),
         UserModel.countDocuments(query),
     ]);
+    const data = rawUsers.map((user) => {
+        const app = user.sellerApplication || {};
+        return {
+            _id: user._id,
+            id: user._id.toString(),
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+            role: user.role,
+            userStatus: user.status,
+            status: app.status || 'pending',
+            storeName: app.storeName || '',
+            portfolioUrl: app.portfolioUrl || '',
+            bio: app.bio || '',
+            skills: app.skills || [],
+            appliedAt: app.appliedAt || user.createdAt,
+            reviewedAt: app.reviewedAt,
+            rejectionReason: app.rejectionReason,
+            createdAt: app.appliedAt || user.createdAt,
+            sellerApplication: app,
+        };
+    });
     return {
         data,
         total,
@@ -153,7 +191,7 @@ export async function adminListProducts(pagination, filters) {
         const regex = new RegExp(escapeRegex(filters.search.trim()), 'i');
         query.$or = [{ name: regex }, { description: regex }, { tags: regex }];
     }
-    const [data, total] = await Promise.all([
+    const [rawData, total] = await Promise.all([
         ProductModel.find(query)
             .select('-fileKey')
             .populate('category', 'name slug')
@@ -164,6 +202,13 @@ export async function adminListProducts(pagination, filters) {
             .lean(),
         ProductModel.countDocuments(query),
     ]);
+    const data = rawData.map((prod) => ({
+        ...prod,
+        id: prod._id.toString(),
+        sellerName: typeof prod.sellerId === 'object' && prod.sellerId
+            ? prod.sellerId.name || prod.sellerId.sellerApplication?.storeName || ''
+            : '',
+    }));
     return {
         data,
         total,
@@ -236,7 +281,7 @@ export async function adminListOrders(pagination, filters) {
         }
         query.$or = orClauses;
     }
-    const [data, total] = await Promise.all([
+    const [rawData, total] = await Promise.all([
         OrderModel.find(query)
             .select('-items.fileKey')
             .populate('buyerId', 'name email')
@@ -246,6 +291,13 @@ export async function adminListOrders(pagination, filters) {
             .lean(),
         OrderModel.countDocuments(query),
     ]);
+    const data = rawData.map((ord) => ({
+        ...ord,
+        id: ord._id.toString(),
+        buyerName: typeof ord.buyerId === 'object' && ord.buyerId?.name ? ord.buyerId.name : ord.buyerEmail || '',
+        total: ord.totalAmount,
+        productName: (ord.items || []).map((i) => i.name).filter(Boolean).join(', '),
+    }));
     return {
         data,
         total,
@@ -265,7 +317,7 @@ export async function adminListPayments(pagination, filters) {
         const regex = new RegExp(escapeRegex(filters.search.trim()), 'i');
         query.$or = [{ transactionId: regex }, { stripeSessionId: regex }];
     }
-    const [data, total] = await Promise.all([
+    const [rawData, total] = await Promise.all([
         PaymentModel.find(query)
             .select('orderId buyerId transactionId amount currency status provider paymentMethodType failureReason paidAt createdAt')
             .populate('buyerId', 'name email')
@@ -276,6 +328,13 @@ export async function adminListPayments(pagination, filters) {
             .lean(),
         PaymentModel.countDocuments(query),
     ]);
+    const data = rawData.map((pay) => ({
+        ...pay,
+        id: pay._id.toString(),
+        paymentId: pay.transactionId,
+        orderNumber: typeof pay.orderId === 'object' && pay.orderId?.orderNumber ? pay.orderId.orderNumber : '',
+        buyerName: typeof pay.buyerId === 'object' && pay.buyerId?.name ? pay.buyerId.name : '',
+    }));
     return {
         data,
         total,
@@ -294,7 +353,7 @@ export async function adminListReviews(pagination, filters) {
     if (filters.productId && Types.ObjectId.isValid(filters.productId)) {
         query.productId = new Types.ObjectId(filters.productId);
     }
-    const [data, total] = await Promise.all([
+    const [rawData, total] = await Promise.all([
         ReviewModel.find(query)
             .populate('userId', 'name email')
             .populate('productId', 'name slug')
@@ -304,6 +363,12 @@ export async function adminListReviews(pagination, filters) {
             .lean(),
         ReviewModel.countDocuments(query),
     ]);
+    const data = rawData.map((rev) => ({
+        ...rev,
+        id: rev._id.toString(),
+        productName: typeof rev.productId === 'object' && rev.productId?.name ? rev.productId.name : '',
+        buyerName: typeof rev.userId === 'object' && rev.userId?.name ? rev.userId.name : '',
+    }));
     return {
         data,
         total,

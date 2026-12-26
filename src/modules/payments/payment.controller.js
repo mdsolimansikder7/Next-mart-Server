@@ -1,7 +1,7 @@
 import { AppError } from '../../utils/AppError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
-import { calculateCartSummary, createCheckoutSession, handleStripeWebhookEvent, } from './payment.service.js';
+import { calculateCartSummary, createCheckoutSession, handleStripeWebhookEvent, verifyCheckoutSession, } from './payment.service.js';
 export const previewCartController = asyncHandler(async (req, res) => {
     const summary = await calculateCartSummary(req.user, req.body.items, req.body.couponCode);
     return sendSuccess(res, {
@@ -17,6 +17,12 @@ export const createCheckoutSessionController = asyncHandler(async (req, res) => 
     return sendSuccess(res, result, {
         statusCode: 201,
         message: 'Stripe Checkout session created',
+    });
+});
+export const verifyCheckoutSessionController = asyncHandler(async (req, res) => {
+    const result = await verifyCheckoutSession(req.body.sessionId, req.user);
+    return sendSuccess(res, result, {
+        message: result.paid ? 'Payment verified and confirmed' : 'Checkout session retrieved',
     });
 });
 export const stripeWebhookController = asyncHandler(async (req, res) => {

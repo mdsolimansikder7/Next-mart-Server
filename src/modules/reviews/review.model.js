@@ -56,5 +56,6 @@ const reviewSchema = new Schema({
 // Required unique index: one review per product per user
 reviewSchema.index({ productId: 1, userId: 1 }, { unique: true });
 reviewSchema.index({ productId: 1, isRemoved: 1, createdAt: -1 });
+reviewSchema.index({ userId: 1, isRemoved: 1, createdAt: -1 });
 reviewSchema.index({ isRemoved: 1, createdAt: -1 });
 export const ReviewModel = mongoose.model('Review', reviewSchema);

@@ -10,6 +10,7 @@ router.get('/download', validate({ query: downloadFileQuerySchema }), streamSign
 // Buyer's own orders
 router.get('/my', verifyToken, getMyOrdersController);
 // Generate temporary signed download URL (paid buyer only)
+router.get('/:orderId/download', verifyToken, validate({ params: downloadSignParamsSchema }), verifyOrderOwnership, signDownloadController);
 router.get('/:orderId/download/:productId', verifyToken, validate({ params: downloadSignParamsSchema }), verifyOrderOwnership, signDownloadController);
 // Single order details (ownership checked)
 router.get('/:id', verifyToken, validate({ params: orderIdParamSchema }), verifyOrderOwnership, getOrderByIdController);

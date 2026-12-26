@@ -4,7 +4,8 @@ import { cancelPendingOrder, generateSignedDownloadLink, getBuyerOrderById, list
 export const getMyOrdersController = asyncHandler(async (req, res) => {
     const pagination = parsePagination(req.query);
     const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-    const result = await listBuyerOrders(req.user._id, pagination, status);
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+    const result = await listBuyerOrders(req.user._id, pagination, status, search);
     return sendPaginated(res, result);
 });
 export const getOrderByIdController = asyncHandler(async (req, res) => {

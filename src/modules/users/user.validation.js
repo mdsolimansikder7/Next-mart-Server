@@ -4,6 +4,7 @@ export const updateProfileSchema = z
     .object({
     name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120).optional(),
     avatar: z.string().url('Avatar must be a valid URL').max(500).optional().or(z.literal('')),
+    phone: z.string().trim().max(30).optional(),
     bio: z.string().trim().max(1000).optional(),
     website: z.string().url('Website must be a valid URL').max(300).optional().or(z.literal('')),
     socialLinks: z

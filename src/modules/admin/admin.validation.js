@@ -9,8 +9,34 @@ export const changeUserRoleSchema = z.object({
 export const changeUserStatusSchema = z.object({
     status: z.enum(['active', 'blocked']),
 });
+export const updateUserSchema = z
+    .object({
+    role: z.enum(['buyer', 'seller', 'admin']).optional(),
+    status: z.enum(['active', 'blocked']).optional(),
+})
+    .refine((data) => data.role !== undefined || data.status !== undefined, {
+    message: 'Provide role or status to update',
+});
 export const rejectionReasonSchema = z.object({
-    reason: z.string().trim().min(5, 'A clear reason (at least 5 characters) is required').max(1000),
+    reason: z.string().trim().min(4, 'A clear reason (at least 4 characters) is required').max(1000),
+});
+export const moderateSellerApplicationSchema = z
+    .object({
+    status: z.enum(['approved', 'rejected']),
+    reason: z.string().trim().max(1000).optional(),
+})
+    .refine((data) => data.status !== 'rejected' || (data.reason && data.reason.length >= 4), {
+    message: 'A clear rejection reason (at least 4 characters) is required',
+    path: ['reason'],
+});
+export const moderateProductSchema = z
+    .object({
+    status: z.enum(['approved', 'rejected', 'archived']),
+    reason: z.string().trim().max(1000).optional(),
+})
+    .refine((data) => data.status !== 'rejected' || (data.reason && data.reason.length >= 4), {
+    message: 'A clear rejection reason (at least 4 characters) is required',
+    path: ['reason'],
 });
 export const toggleFeaturedSchema = z.object({
     isFeatured: z.boolean(),

@@ -51,6 +51,15 @@ const userSchema = new Schema({
         trim: true,
         maxlength: 120,
     },
+    passwordHash: {
+        type: String,
+        select: false,
+    },
+    phone: {
+        type: String,
+        trim: true,
+        maxlength: 30,
+    },
     avatar: { type: String, trim: true },
     bio: { type: String, trim: true, maxlength: 1000 },
     website: { type: String, trim: true, maxlength: 300 },
@@ -99,5 +108,6 @@ const userSchema = new Schema({
 // Required unique index on email
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ role: 1, status: 1 });
+userSchema.index({ 'sellerApplication.status': 1, 'sellerApplication.appliedAt': -1 });
 userSchema.index({ 'managedCoupons.code': 1 });
 export const UserModel = mongoose.model('User', userSchema);

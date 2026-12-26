@@ -19,12 +19,32 @@ export const adminChangeUserStatusController = asyncHandler(async (req, res) => 
     const user = await adminChangeUserStatus(req.user._id, req.params.id, req.body.status);
     return sendSuccess(res, user, { message: `User status updated to ${req.body.status}` });
 });
+export const adminUpdateUserController = asyncHandler(async (req, res) => {
+    let user;
+    if (req.body.role) {
+        user = await adminChangeUserRole(req.user._id, req.params.id, req.body.role);
+    }
+    if (req.body.status) {
+        user = await adminChangeUserStatus(req.user._id, req.params.id, req.body.status);
+    }
+    return sendSuccess(res, user, { message: 'User updated successfully' });
+});
 // Seller applications
 export const adminListSellerApplicationsController = asyncHandler(async (req, res) => {
     const pagination = parsePagination(req.query);
-    const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-    const result = await adminListSellerApplications(pagination, status);
+    const result = await adminListSellerApplications(pagination, {
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+    });
     return sendPaginated(res, result);
+});
+export const adminModerateSellerApplicationController = asyncHandler(async (req, res) => {
+    if (req.body.status === 'approved') {
+        const user = await adminApproveSellerApplication(req.user._id, req.params.id);
+        return sendSuccess(res, user, { message: 'Seller application approved; user promoted to seller' });
+    }
+    const user = await adminRejectSellerApplication(req.user._id, req.params.id, req.body.reason);
+    return sendSuccess(res, user, { message: 'Seller application rejected' });
 });
 export const adminApproveSellerApplicationController = asyncHandler(async (req, res) => {
     const user = await adminApproveSellerApplication(req.user._id, req.params.id);
@@ -47,6 +67,18 @@ export const adminListProductsController = asyncHandler(async (req, res) => {
 export const adminApproveProductController = asyncHandler(async (req, res) => {
     const product = await adminApproveProduct(req.params.id);
     return sendSuccess(res, product, { message: 'Product approved' });
+});
+export const adminModerateProductController = asyncHandler(async (req, res) => {
+    if (req.body.status === 'approved') {
+        const product = await adminApproveProduct(req.params.id);
+        return sendSuccess(res, product, { message: 'Product approved' });
+    }
+    if (req.body.status === 'archived') {
+        const product = await adminArchiveProduct(req.params.id);
+        return sendSuccess(res, product, { message: 'Product archived' });
+    }
+    const product = await adminRejectProduct(req.params.id, req.body.reason);
+    return sendSuccess(res, product, { message: 'Product rejected' });
 });
 export const adminRejectProductController = asyncHandler(async (req, res) => {
     const product = await adminRejectProduct(req.params.id, req.body.reason);

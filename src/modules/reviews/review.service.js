@@ -52,7 +52,7 @@ export async function getProductReviews(productId, pagination) {
 }
 export async function getMyReviews(userId, pagination) {
     const filter = { userId, isRemoved: false };
-    const [data, total] = await Promise.all([
+    const [rawData, total] = await Promise.all([
         ReviewModel.find(filter)
             .populate('productId', 'name slug previewImages price')
             .sort({ createdAt: -1 })
@@ -61,6 +61,11 @@ export async function getMyReviews(userId, pagination) {
             .lean(),
         ReviewModel.countDocuments(filter),
     ]);
+    const data = rawData.map((rev) => ({
+        ...rev,
+        id: rev._id.toString(),
+        productName: typeof rev.productId === 'object' && rev.productId?.name ? rev.productId.name : '',
+    }));
     return {
         data,
         total,
@@ -68,6 +73,44 @@ export async function getMyReviews(userId, pagination) {
         totalPages: Math.ceil(total / pagination.limit),
         limit: pagination.limit,
     };
+}
+export async function getEligibleProductsForReview(userId) {
+    const [paidOrders, existingReviews] = await Promise.all([
+        OrderModel.find({ buyerId: userId, status: 'paid' })
+            .select('items.productId items.name createdAt')
+            .sort({ createdAt: -1 })
+            .lean(),
+        ReviewModel.find({ userId }).select('productId').lean(),
+    ]);
+    const reviewedProductIds = new Set(existingReviews.map((r) => r.productId.toString()));
+    const purchasedMap = new Map();
+    for (const order of paidOrders) {
+        for (const item of order.items || []) {
+            const pid = item.productId?.toString();
+            if (pid && !reviewedProductIds.has(pid) && !purchasedMap.has(pid)) {
+                purchasedMap.set(pid, item.name);
+            }
+        }
+    }
+    if (purchasedMap.size === 0) {
+        return [];
+    }
+    const products = await ProductModel.find({
+        _id: { $in: Array.from(purchasedMap.keys()).map((id) => new Types.ObjectId(id)) },
+        status: 'approved',
+        sellerId: { $ne: userId },
+    })
+        .select('name slug previewImages price')
+        .lean();
+    return products.map((p) => ({
+        _id: p._id.toString(),
+        id: p._id.toString(),
+        name: p.name,
+        productName: p.name,
+        slug: p.slug,
+        price: p.price,
+        previewImages: p.previewImages || [],
+    }));
 }
 export async function createReview(userId, input) {
     const product = await ProductModel.findById(input.productId).select('sellerId status').lean();

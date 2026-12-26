@@ -19,6 +19,8 @@ export async function updateUserProfile(userId, input) {
         updateFields.name = input.name;
     if (input.avatar !== undefined)
         updateFields.avatar = input.avatar;
+    if (input.phone !== undefined)
+        updateFields.phone = input.phone;
     if (input.bio !== undefined)
         updateFields.bio = input.bio;
     if (input.website !== undefined)

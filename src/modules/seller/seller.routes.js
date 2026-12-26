@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../../middlewares/validate.js';
-import { privateFileUpload } from '../../utils/fileStorage.js';
+import { maybeUploadProductAssets, privateFileUpload } from '../../utils/fileStorage.js';
 import { verifySeller, verifyToken } from '../auth/auth.middleware.js';
 import { verifyProductOwnership } from '../products/product.middleware.js';
 import { createSellerProductController, deleteSellerProductController, getSellerEarningsController, getSellerProductByIdController, getSellerProductsController, getSellerProfileController, getSellerReviewsController, getSellerSalesController, updateSellerProductController, updateSellerProfileController, uploadPrivateProductFileController, } from './seller.controller.js';
@@ -12,7 +12,7 @@ router.use(verifyToken, verifySeller);
 router.post('/upload-file', privateFileUpload.single('file'), uploadPrivateProductFileController);
 // Own product CRUD
 router.get('/products', getSellerProductsController);
-router.post('/products', validate({ body: createProductSchema }), createSellerProductController);
+router.post('/products', maybeUploadProductAssets, createSellerProductController);
 router.get('/products/:id', validate({ params: sellerProductIdParamSchema }), verifyProductOwnership, getSellerProductByIdController);
 router.patch('/products/:id', validate({ params: sellerProductIdParamSchema, body: updateProductSchema }), verifyProductOwnership, updateSellerProductController);
 router.delete('/products/:id', validate({ params: sellerProductIdParamSchema }), verifyProductOwnership, deleteSellerProductController);

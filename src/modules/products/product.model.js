@@ -55,7 +55,7 @@ const productSchema = new Schema({
         required: true,
         trim: true,
         lowercase: true,
-        maxlength: 30,
+        maxlength: 60,
     },
     fileSize: {
         type: Number,
@@ -122,6 +122,13 @@ const productSchema = new Schema({
 });
 // Required compound index
 productSchema.index({ status: 1, category: 1, price: 1, totalSales: -1, createdAt: -1 });
+// Additional indexes for frequent filter & sort combinations
+productSchema.index({ status: 1, createdAt: -1 });
+productSchema.index({ status: 1, totalSales: -1, averageRating: -1 });
+productSchema.index({ status: 1, price: 1, createdAt: -1 });
+productSchema.index({ status: 1, fileType: 1, createdAt: -1 });
+productSchema.index({ status: 1, averageRating: -1, reviewCount: -1 });
+productSchema.index({ status: 1, isFeatured: -1, totalSales: -1 });
 // Required text index on name, description, tags
 productSchema.index({ name: 'text', description: 'text', tags: 'text' });
 productSchema.index({ sellerId: 1, status: 1, createdAt: -1 });

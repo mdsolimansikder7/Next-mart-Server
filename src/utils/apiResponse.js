@@ -16,6 +16,7 @@ export function sendPaginated(res, result, message) {
         page: result.page,
         totalPages: result.totalPages,
         limit: result.limit,
+        pageSize: result.limit,
     });
 }
 export function parsePagination(query, defaults) {
